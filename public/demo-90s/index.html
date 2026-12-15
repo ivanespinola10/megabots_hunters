@@ -2,7 +2,7 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Megabots Hunters · Cacería 01</title>
+<title>Megabots Hunters · Sector 07</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none}
 body{margin:0;background:#080e19;color:#fff6dc;display:grid;place-items:center;height:100dvh;font:700 14px monospace;overflow:hidden}
@@ -21,10 +21,22 @@ aside{position:absolute;bottom:1%;left:2%;width:96%;display:flex;gap:1cqw}
 aside button{height:8cqw;width:10cqw;font-size:1.7cqw}
 aside button:nth-child(3){margin-left:auto}
 [hidden]{display:none!important}
+
+#base{position:absolute;left:5%;top:9%;width:45%;font-size:1.65cqw;line-height:1.55}
+#station{font-size:6.5cqw;margin-bottom:1.6cqw}
+#choices{display:grid;gap:.75cqw;width:36cqw;margin-top:1.5cqw}
+#choices button{text-align:left;padding:1cqw 1.5cqw;font-size:1.7cqw}
+#choices button:first-child{background:#ffb342;color:#0b192c}
+button:disabled{opacity:.48;cursor:default}
+#choices button:enabled:hover,#choices button:focus-visible{background:#6ef8de;color:#10172b}
+#storage{position:absolute;bottom:2.6%;left:5%;font-size:1.1cqw;color:#9cb5d0}
 </style>
 <main>
 <canvas width="640" height="360" aria-label="Cacería del Raptor de Óxido"></canvas>
-<nav><button id="sound">SONIDO +</button><button id="pause" hidden>Ⅱ</button></nav>
+<div id="base" hidden><small>SECTOR 07　 /　 BASE DE CAZADORES</small>
+<h1 id="station"></h1><div id="brief" aria-live="polite"></div><div id="choices"></div></div>
+<div id="storage"></div>
+<nav><button id="back" hidden>‹ BASE</button><button id="sound">SONIDO +</button><button id="pause" hidden>Ⅱ</button></nav>
 <section>
 <small id="tag">SECTOR 07 &nbsp; / &nbsp; CACERÍA 01</small>
 <h1 id="title">MEGABOTS<br><strong>HUNTERS</strong></h1>
@@ -59,7 +71,7 @@ function release(id){held.delete(id)}
 function clearInput(){held.clear();tapped.clear();document.querySelectorAll('.on').forEach(b=>b.classList.remove('on'))}
 onkeydown=e=>{
   if(e.code==='KeyP'||e.code==='Escape'){if(!e.repeat)toggle();return}
-  if(e.code==='Enter'&&!e.repeat&&mode!=='play'){e.preventDefault();start.click();return}
+  if(e.code==='Enter'&&!e.repeat&&!panel.hidden&&e.target.tagName!=='BUTTON'){e.preventDefault();start.click();return}
   if(mapping[e.code]&&mode==='play'){e.preventDefault();if(!e.repeat)press(e.code,mapping[e.code])}
 };
 onkeyup=e=>release(e.code);
@@ -77,6 +89,12 @@ function reset(){
 }
 reset();
 function show(state){
+  base.hidden=true;back.hidden=state==='play';$('#storage').hidden=true;
+  if(state==='win'&&mode==='play'){
+    save.hunts++;save.plates++;
+    if(p.armed)save.cannons++;
+    persist();
+  }
   mode=state;clearInput();
   const playing=mode==='play';
   panel.hidden=playing;pause.hidden=!playing;keys.hidden=playing&&touch;
@@ -84,12 +102,13 @@ function show(state){
   if(playing)return;
   const won=mode==='win',paused=mode==='pause';
   $('#tag').textContent='SECTOR 07  /  RAPTOR DE ÓXIDO';
-  $('#title').innerHTML=paused?'EN<br><strong>PAUSA</strong>':won?'PRESA<br><strong>ABATIDA</strong>':mode==='timeout'?'TIEMPO<br><strong>AGOTADO</strong>':'ROBOT<br><strong>CAÍDO</strong>';
+  $('#title').innerHTML=paused?'EN<br><strong>PAUSA</strong>':won?'PRESA<br><strong>ABATIDA</strong>':mode==='timeout'?'TIEMPO<br><strong>AGOTADO</strong>':'PILOTO<br><strong>CAÍDO</strong>';
   $('#info').innerHTML=(90-time).toFixed(1)+' s · '+(p.armed?'Cañón equipado':b.arm?'Cañón intacto':'Cañón desprendido')+'<br>'+
-    (won?'Núcleo destruido · Integridad '+p.hp+'%':'Saltá la carga o atravesala con DASH.');
-  start.textContent=paused?'CONTINUAR ▶':'REINTENTAR ↻';
+    (won?'+1 placa'+(p.armed?' · +1 cañón de Óxido':'')+' · Vida '+p.hp+'%':'Saltá la carga o atravesala con DASH.');
+  start.textContent=paused?'CONTINUAR ▶':won?'IR AL TALLER ▶':'REINTENTAR ↻';
 }
 start.onclick=()=>{
+  if(mode==='win'){screen('shop');return}
   if(window.AudioContext){audio??=new AudioContext();audio.resume()}
   if(mode!=='pause')reset();
   show('play');beep(220,.22,880);start.blur();
@@ -262,18 +281,21 @@ function raptor(x,y,dir,scale,t){
   if(b.arm){rect(22,-48,25,12,ink);cannon(46,-36,1)}
   c.restore();
 }
-function bot(t){
+function bot(t,p){
   c.save();c.translate(Math.round(p.x),Math.round(p.y));c.scale(p.dir,1);
   if(p.inv>0&&Math.sin(t*40)>0)c.globalAlpha=.5;
-  const step=p.y<floor?4:down('left')||down('right')?Math.sin(t*22)*4:0;
+  const step=mode!=='play'?0:p.y<floor?4:down('left')||down('right')?Math.sin(t*22)*4:0;
   for(const k of [-1,1]){
     const x=k*(8+step);
     rect(x-5,-16,10,16,ink);rect(x-4,-12,8,8,'#2489a6');rect(x-4,-5,12,4,aqua);
   }
   poly('#12d3cd',-7,-29,-34,-27+Math.sin(t*8)*3,-18,-21,-7,-23);
   rect(-13,-30,25,19,ink);rect(-10,-27,18,10,'#3495b5');rect(-11,-27,8,6,cream);
-  rect(-10,-44,23,16,ink);rect(-8,-43,18,5,cream);rect(-8,-38,5,7,'#42c1cd');
-  rect(1,-37,12,4,aqua);rect(-7,-49,3,7,gold);
+  // Exposed face, flight goggles and scarf distinguish the pilot from Striker.
+  rect(-9,-46,19,17,ink);rect(-5,-42,14,12,'#edaa78');
+  rect(-10,-46,17,6,'#563349');rect(-6,-49,9,4,'#563349');
+  rect(-10,-42,6,9,ink);rect(-2,-41,13,6,ink);rect(1,-40,9,3,aqua);
+  rect(-9,-32,17,4,'#ff8540');rect(-10,-30,4,8,gold);
   if(p.armed)cannon(13,-21,.72);
   else {rect(1,-25,21,10,ink);rect(4,-24,13,6,cream);rect(19,-23,4,6,aqua)}
   c.restore();
@@ -281,11 +303,145 @@ function bot(t){
 function bar(x,y,w,f,col){
   rect(x,y,w,7,'#374152');rect(x,y,w*f,7,col);
 }
+// The RPG and the standalone demo never share a save slot.
+const slot='megabots.hunters.sector07.v2';
+const save={hunts:0,plates:0,cannons:0,mounted:false,wins:0};
+let local=true;
+try{
+  const data=JSON.parse(localStorage.getItem(slot));
+  if(data&&['hunts','plates','cannons','wins'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)){
+    for(const k of Object.keys(save))save[k]=k==='mounted'?data[k]===true:data[k];
+  }
+}catch{local=false}
+function persist(){
+  try{localStorage.setItem(slot,JSON.stringify(save));local=true}catch{local=false}
+  $('#storage').textContent=local?'GUARDADO LOCAL':'SIN GUARDADO · SOLO ESTA SESIÓN';
+}
+const base=$('#base'), back=$('#back');
+let duel;
+function button(action,label,disabled=false){
+  return '<button data-action="'+action+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
+}
+function screen(name){
+  mode=name;$('#storage').hidden=false;clearInput();shake=0;
+  base.hidden=false;panel.hidden=keys.hidden=pause.hidden=$('aside').hidden=true;
+  back.hidden=name==='home';
+  let title='',desc='',actions='';
+  if(name==='home'){
+    title='MEGABOTS<br><strong>HUNTERS</strong>';
+    desc='Cazá al Raptor y equipá a tu Megabot.<br>'+save.hunts+' presas · '+save.wins+' victorias en arena';
+    actions=button('hunt','01　Cacería　 /　90 s　▶')+button('shop','02　Taller e inventario')+button('arena','03　Arena　 /　vs. CPU');
+  }else if(name==='shop'){
+    title='TALLER<br><strong>STRIKER</strong>';
+    desc='Inventario · '+save.plates+' placas · '+save.cannons+' cañones libres<br>'+
+      (save.mounted?'Cañón de Óxido instalado · Daño 22':'Brazo de pulso instalado · Daño 14')+'<br>'+
+      (save.mounted?'Podés recuperar la pieza sin costo.':save.cannons?'Instalá el cañón para usarlo en la arena.':'Vencé al Raptor con su cañón equipado<br>o fabricá uno con 3 placas.');
+    actions=button('mount',save.mounted?'Desmontar cañón':'Instalar cañón　+8 daño',!save.mounted&&!save.cannons)+
+      button('craft','Fabricar cañón　−3 placas',save.plates<3)+button('arena','Ir a la arena　▶');
+  }else{
+    const d=duel;
+    title=d.done?(d.enemy?'DERROTA':'<strong>VICTORIA</strong>'):'ARENA';
+    desc='Kira · Víbora  /  CPU　 ·　 Turno '+d.turn+'<br>'+d.log+'<br>'+
+      (d.done?save.wins+' victorias en arena':'Próximo golpe rival · '+incoming()+' de daño');
+    actions=d.done?button('arena','Revancha')+button('shop','Taller'):button('core','Núcleo　−'+power())+
+      button('arm','Brazo　−'+power(),!d.arm)+button('guard','Defender y reparar +10',!d.kits);
+  }
+  $('#station').innerHTML=title;
+  $('#brief').innerHTML=desc;
+  $('#choices').innerHTML=actions;
+}
+function power(){return save.mounted?22:14}
+function incoming(){return duel.arm?(duel.turn%3===0?34:15):6}
+function battle(){
+  duel={hp:100,enemy:100,arm:28,turn:1,kits:1,done:false,log:'Destruí el brazo para reducir el daño.'};
+  screen('arena');
+}
+function turn(action){
+  const d=duel;
+  if(mode!=='arena'||d.done)return;
+  const guard=action==='guard';
+  if(guard){
+    if(!d.kits)return;
+    d.kits--;d.hp=Math.min(100,d.hp+10);
+  }else if(action==='arm'&&d.arm)d.arm=Math.max(0,d.arm-power());
+  else if(action==='core')d.enemy=Math.max(0,d.enemy-power());
+  else return;
+  const damage=guard||!d.enemy?0:incoming();
+  d.hp=Math.max(0,d.hp-damage);
+  d.done=!d.hp||!d.enemy;
+  d.log=!d.enemy?'Núcleo rival destruido.':!d.hp?'Kira destruyó tu núcleo.':guard?'Golpe bloqueado · Kit utilizado':
+    (action==='core'?'Núcleo':'Brazo')+' golpeado · Recibiste '+damage+' de daño';
+  if(!d.enemy){save.wins++;persist()}
+  if(!d.done)d.turn++;
+  beep(d.enemy?180:680,.18,d.enemy?65:1280);
+  screen('arena');
+}
+back.onclick=()=>screen('home');
+base.onclick=e=>{
+  const a=e.target.dataset.action;
+  if(!a)return;
+  if(a==='hunt')start.click();
+  else if(a==='shop')screen('shop');
+  else if(a==='arena')battle();
+  else if(a==='mount'||a==='craft'){
+    if(a==='craft'){
+      if(save.plates<3)return;
+      save.plates-=3;save.cannons++;
+    }else{
+      if(!save.mounted&&!save.cannons)return;
+      save.cannons+=save.mounted?1:-1;save.mounted=!save.mounted;
+    }
+    persist();screen('shop');
+  }else turn(a);
+};
+function mech(x,y,dir,color,armed,broken,t){
+  c.save();c.translate(x,y);c.scale(dir*1.55,1.55);
+  for(const k of [-1,1]){
+    rect(k*14-8,-37,16,37,ink);rect(k*14-6,-24,12,19,color);
+    rect(k*14-7,-7,20,7,ink);rect(k*14-6,-5,17,3,cream);
+  }
+  c.translate(0,Math.sin(t*3)*1.5);
+  rect(-24,-69,48,39,ink);rect(-19,-66,38,22,color);
+  poly(ink,-15,-63,15,-63,0,-44);rect(-5,-60,10,7,cream);
+  rect(-14,-91,29,24,ink);rect(-11,-88,23,9,color);rect(-5,-78,20,5,cream);
+  rect(-11,-98,4,14,color);rect(-34,-64,16,36,ink);rect(-32,-58,12,23,color);
+  if(!broken){
+    rect(16,-67,20,28,ink);rect(19,-64,14,18,color);
+    if(armed)cannon(32,-42,.93);
+    else{rect(19,-48,30,14,ink);rect(24,-46,20,6,aqua)}
+  }
+  c.restore();
+}
+function hangar(t){
+  rect(0,0,640,360,'#10172b44');
+  const g=c.createLinearGradient(0,0,400,0);
+  g.addColorStop(0,'#070f21');g.addColorStop(.72,'#091224f5');g.addColorStop(1,'#09122400');
+  rect(0,0,640,360,g);
+  if(mode==='arena'){
+    mech(383,281,1,aqua,save.mounted,false,t);
+    mech(564,281,-1,gold,true,!duel.arm,t);
+    rect(326,67,297,57,ink);
+    label('STRIKER '+duel.hp,336,85,11,aqua);label('VÍBORA '+duel.enemy,485,85,11,gold);
+    bar(336,93,124,duel.hp/100,aqua);bar(485,93,124,duel.enemy/100,gold);
+    label('BRAZO '+duel.arm+'/28',485,116,10);
+    label(save.mounted?'ÓXIDO':'PULSO',336,116,10);
+  }else{
+    c.save();c.translate(480,281);c.scale(1.42,1.42);mech(0,0,-1,aqua,save.mounted,false,t);c.restore();
+    if(mode==='home'){
+      c.save();c.translate(365,283);c.scale(1.8,1.8);
+      bot(t,{x:0,y:0,dir:1,inv:0,armed:false});c.restore();
+    }
+    label('STRIKER  /  '+(save.mounted?'ÓXIDO':'PULSO'),480,327,12,aqua,'center');
+  }
+}
+persist();screen('home');
+
 function draw(t){
   c.save();
   if(shake>0)c.translate(Math.round(Math.sin(t*161)*3),Math.round(Math.cos(t*143)*2));
   c.drawImage(bg,0,0);
   for(let i=0;i<30;i++)rect((i*71+t*13)%640,278-(i*47+t*21)%220,2,2,'#ffcd79');
+  if(!base.hidden){hangar(t);c.restore();return}
   if(mode!=='play'){
     raptor(470,284,-1,1.75,t);
     const shade=c.createLinearGradient(0,0,475,0);
@@ -301,7 +457,7 @@ function draw(t){
     rect(drop.x-19,y-12,38,24,'#49ffdc66');cannon(drop.x-4,y,.65);
     label('▼',drop.x,y-16,14,aqua,'center');
   }
-  raptor(b.x,b.y,b.dir,1,t);bot(t);
+  raptor(b.x,b.y,b.dir,1,t);bot(t,p);
   for(const s of shots){
     rect(s.x-6,s.y-4,12,8,s.hostile?'#ff352c':s.damage===6?gold:aqua);
     rect(s.x-3,s.y-2,6,4,'#fff');
@@ -309,7 +465,7 @@ function draw(t){
   for(const d of debris)rect(d.x,d.y,3,3,d.color);
   c.restore();
   rect(0,0,640,53,'#081326f0');
-  label('STRIKER   '+p.hp+'%',13,17,11,aqua);bar(13,23,170,p.hp/100,aqua);
+  label('PILOTO    '+p.hp+'%',13,17,11,aqua);bar(13,23,170,p.hp/100,aqua);
   label(p.armed?'CAÑÓN DE ÓXIDO':'PULSO',13,44,9,cream);bar(143,38,40,1-p.cool/1.25,aqua);label('DASH',116,44,9);
   label(Math.ceil(time)+'s',245,35,25,time<16?'#ff7353':cream,'center');
   label('RAPTOR DE ÓXIDO',309,17,11,gold);bar(309,23,181,b.hp/900,gold);
